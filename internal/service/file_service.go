@@ -44,6 +44,8 @@ type MessageInfo struct {
 	Caption      string
 	MediaGroupID string
 	ForwardFrom  string
+	// SourceLink 转发来源原消息链接; 无法还原时为空
+	SourceLink string
 }
 
 // asyncConcurrency 限制了可以同时进行的异步频道操作（转发/删除）的数量
@@ -190,6 +192,7 @@ func (s *FileService) SaveFile(userID uint, info *FileInfo, msgInfo *MessageInfo
 		Caption:      msgInfo.Caption,
 		MediaGroupID: msgInfo.MediaGroupID,
 		ForwardFrom:  msgInfo.ForwardFrom,
+		SourceLink:   msgInfo.SourceLink,
 		ReceivedAt:   time.Now(),
 	}
 	if err := s.repos.Message.Create(msg); err != nil {
@@ -327,6 +330,17 @@ func (s *FileService) GetFileCopies(file *model.File) ([]model.CopyLocation, err
 		locs = append(locs, model.CopyLocation{ChatID: r.StorageChatID, MsgID: r.StorageMsgID})
 	}
 	return locs, nil
+}
+
+// GetSourceLink 返回该文件转发来源原消息的可点击链接
+// 没有可用来源(直接上传、从群组/私聊转发、或查询失败)时返回 "" -- 调用方不展示来源行
+func (s *FileService) GetSourceLink(fileID uint) string {
+	link, err := s.repos.Message.GetSourceLinkByFileID(fileID)
+	if err != nil {
+		slog.Warn("load file source link failed", "error", err, "file_db_id", fileID)
+		return ""
+	}
+	return link
 }
 
 // GetStats returns per-type file statistics for a user.

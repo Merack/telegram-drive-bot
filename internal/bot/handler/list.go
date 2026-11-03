@@ -85,12 +85,12 @@ func (h *ListHandler) OnFileCallback(c tele.Context) error {
 		return c.RespondText(cat.FileNotFound)
 	}
 
-	caption := buildFileCaption(cat, lang, file)
-
 	copies, err := h.fileService.GetFileCopies(file)
 	if err != nil {
 		slog.Error("load file copies failed", "error", err, "file_db_id", file.ID)
 	}
+
+	caption := buildFileCaption(cat, lang, file, h.fileService.GetSourceLink(file.ID))
 
 	sent, err := storage.SendWithFallback(c.Bot(), h.storage, c.Chat(), file, copies, caption)
 	if err == nil {
@@ -214,7 +214,7 @@ func (h *ListHandler) OnFileDeleteConfirm(c tele.Context) error {
 	return c.Respond(&tele.CallbackResponse{Text: cat.FileDeleted})
 }
 
-func buildFileCaption(cat *msg.Catalog, lang string, file *model.File) string {
+func buildFileCaption(cat *msg.Catalog, lang string, file *model.File, link string) string {
 	icon := util.FileTypeIcon(file.FileType)
 	size := util.FormatFileSize(file.FileSize)
 	typeName := util.FileTypeName(lang, file.FileType)
@@ -225,6 +225,10 @@ func buildFileCaption(cat *msg.Catalog, lang string, file *model.File) string {
 	}
 
 	header := fmt.Sprintf(cat.FileCaptionHeader, icon, fileName, size, file.CreatedAt.Format(constants.DateFull))
+	// 来源链接: 转发来源原消息, 空串表示拿不到来源(直接上传/非频道转发), 整行不显示
+	if link != "" {
+		header += "\n🔗 " + link
+	}
 
 	if file.Caption == "" {
 		return util.TruncateCaption(header, constants.CaptionMaxUTF16)

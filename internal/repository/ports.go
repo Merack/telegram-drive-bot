@@ -45,6 +45,8 @@ type FileCopyRepository interface {
 type MessageRepository interface {
 	Create(msg *model.Message) error
 	DeleteByFileID(fileID uint) error
+	// GetSourceLinkByFileID 返回该文件任一非空的转发来源链接; 没有时返回 ""
+	GetSourceLinkByFileID(fileID uint) (string, error)
 }
 
 // MaintenanceRepository 承载 owner 级别的跨表运维操作
