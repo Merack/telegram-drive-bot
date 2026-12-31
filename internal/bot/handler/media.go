@@ -53,6 +53,7 @@ func (h *MediaHandler) OnMediaReceived(c tele.Context) error {
 		Caption:      msgIn.Caption,
 		MediaGroupID: msgIn.AlbumID,
 		ForwardFrom:  extractForwardInfo(msgIn),
+		SourceLink:   extractSourceLink(msgIn),
 	}
 
 	result, err := h.fileService.SaveFile(user.ID, fileInfo, msgInfo, c.Bot(), msgIn, h.storage)
@@ -76,6 +77,24 @@ func extractForwardInfo(m *tele.Message) string {
 	}
 	if m.OriginalChat != nil {
 		return fmt.Sprintf("chat:%d:%s", m.OriginalChat.ID, m.OriginalChat.Title)
+	}
+	return ""
+}
+
+// extractSourceLink 尝试还原转发来源原消息的可点击链接
+// 只有"从频道转发"才同时带有来源 chat 与 message_id:
+//   - 从群组/私聊转发: Telegram 不给来源消息 id, 无法还原
+//   - 原作者隐藏了主页 / 匿名管理员: 同样拿不到
+//
+// 公开频道得到 t.me/<username>/<msg> 形式(任何人可打开); 私有频道得到
+// t.me/c/<id>/<msg> 形式, 只有该频道成员能打开
+func extractSourceLink(m *tele.Message) string {
+	if o := m.Origin; o != nil && o.Chat != nil {
+		return util.SourceLink(o.Chat.ID, o.Chat.Username, o.MessageID)
+	}
+	// 兼容 Bot API 7.0 之前的旧字段: 频道转发才带 forward_from_message_id
+	if m.OriginalChat != nil {
+		return util.SourceLink(m.OriginalChat.ID, m.OriginalChat.Username, m.OriginalMessageID)
 	}
 	return ""
 }

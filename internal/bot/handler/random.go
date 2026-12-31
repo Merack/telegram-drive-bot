@@ -118,7 +118,7 @@ func (h *RandomHandler) sendOne(c tele.Context, file *model.File) {
 		slog.Error("load file copies failed", "error", err, "file_db_id", file.ID)
 	}
 
-	caption := buildRandomCaption(file)
+	caption := buildRandomCaption(file, h.fileService.GetSourceLink(file.ID))
 
 	sent, err := storage.SendWithFallback(c.Bot(), h.storage, c.Chat(), file, copies, caption)
 	if err == nil {
@@ -132,11 +132,11 @@ func (h *RandomHandler) sendOne(c tele.Context, file *model.File) {
 }
 
 // buildRandomCaption 用于构建附加在 /rand 回复中的简短caption
-// 第一行为文件名，下一行为截断为 randCaptionMaxChars（100）个字符的原始注释
-// 当两者都为空时返回 ""
+// 第一行为文件名，下一行为截断为 randCaptionMaxChars（100）个字符的原始注释，最后一行是转发来源原消息链接
+// 每一项为空则直接省略（链接拿不到来源时整行不显示），全为空时返回 ""
 // 视频便签（video_note）会被跳过，因为 Telegram 不允许为视频便签添加说明
 // （BuildSendable 也会在处理该类型时将其丢弃，因此这里只是做防御性编程）
-func buildRandomCaption(file *model.File) string {
+func buildRandomCaption(file *model.File, link string) string {
 	if file.FileType == constants.FileTypeVideoNote.String() {
 		return ""
 	}
@@ -148,6 +148,9 @@ func buildRandomCaption(file *model.File) string {
 	if orig := strings.TrimSpace(file.Caption); orig != "" {
 		truncated := util.TruncateString(orig, randCaptionMaxChars)
 		parts = append(parts, "📝 "+util.CompactLines(truncated))
+	}
+	if link != "" {
+		parts = append(parts, "🔗 "+link)
 	}
 	return strings.Join(parts, "\n")
 }

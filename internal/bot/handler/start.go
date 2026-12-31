@@ -89,12 +89,12 @@ func (h *StartHandler) sendFileByUniqueID(c tele.Context, cat *msg.Catalog, lang
 		return c.Send(cat.FileNotFound)
 	}
 
-	caption := buildFileCaption(cat, lang, file)
-
 	copies, err := h.fileService.GetFileCopies(file)
 	if err != nil {
 		slog.Error("load file copies failed", "error", err, "file_db_id", file.ID)
 	}
+
+	caption := buildFileCaption(cat, lang, file, h.fileService.GetSourceLink(file.ID))
 
 	sent, err := storage.SendWithFallback(c.Bot(), h.storage, c.Chat(), file, copies, caption)
 	if err == nil {
